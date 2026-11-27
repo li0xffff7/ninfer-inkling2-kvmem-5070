@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f5fb">
+<title>中文扫雷</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E💣%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #edf1f8;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #6a7280;
+    --accent: #2f6df6;
+    --accent-dark: #1f55d6;
+    --accent-soft: #edf3ff;
+    --danger: #d63a2e;
+    --danger-soft: #fdeeee;
+    --ok: #12915f;
+    --ok-soft: #e8f7f0;
+    --frame: #28324a;
+    --cell-covered: #fdfefe;
+    --cell-covered-edge: #dde3ef;
+    --cell-revealed: #eef1f7;
+    --flag-bg: #fff4e3;
+    --flag-edge: #ffd9a8;
+    --shadow: 0 10px 28px rgba(24, 36, 64, .14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 85% -10%, #e3ecfd 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 100%, #f3e9fb 0%, transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 18px 12px 30px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 20px 16px 18px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 27px;
+    text-align: center;
+    letter-spacing: .08em;
+  }
+  header .subtitle {
+    margin: 6px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: .03em;
+  }
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 0 10px;
+  }
+  .pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent-soft);
+    border: 1px solid #d8e5fb;
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 13px;
+    color: #44506b;
+    white-space: nowrap;
+  }
+  .pill .ic { font-size: 15px; }
+  .pill strong {
+    font-family: ui-monospace, "SF Mono", Consolas, Menlo, monospace;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+    color: #1f2b44;
+    min-width: 40px;
+    text-align: center;
+  }
+  .restart-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 18px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    cursor: pointer;
+    box-shadow: 0 3px 0 var(--accent-dark);
+    transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+  }
+  .restart-btn:hover { filter: brightness(1.05); }
+  .restart-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent-dark); }
+  .restart-btn:focus-visible { outline: 3px solid #9cc0ff; outline-offset: 2px; }
+  .mode-btn {
+    width: 100%;
+    padding: 13px 12px;
+    margin-bottom: 12px;
+    border-radius: 13px;
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .mode-btn.flag-mode {
+    border-color: #ff8b3d;
+    background: #fff3e2;
+    color: #b85a12;
+  }
+  .mode-btn:active { transform: translateY(1px); }
+  .mode-btn:focus-visible { outline: 3px solid #9cc0ff; outline-offset: 2px; }
+  .board-wrap {
+    background: var(--frame);
+    border-radius: 18px;
+    padding: 9px;
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, .38),
+      0 5px 16px rgba(20, 32, 56, .22);
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 3px;
+    width: 100%;
+  }
+  .cell {
+    appearance: none;
+    -webkit-appearance: none;
+    aspect-ratio: 1 / 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: clamp(13px, 4.2vw, 20px);
+    font-weight: 800;
+    line-height: 1;
+    color: #222;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+    position: relative;
+  }
+  .cell.covered {
+    background: linear-gradient(180deg, var(--cell-covered) 0%, #eef1f9 100%);
+    box-shadow: inset 0 -3px 0 var(--cell-covered-edge), 0 1px 2px rgba(0, 0, 0, .35);
+  }
+  .cell.covered:hover { filter: brightness(.985); }
+  .cell.revealed {
+    background: var(--cell-revealed);
+    box-shadow: inset 0 2px 6px rgba(30, 40, 70, .14);
+    border-radius: 5px;
+    cursor: default;
+  }
+  .cell.flagged {
+    background: linear-gradient(180deg, #fff8ee 0%, #ffeacf 100%);
+    box-shadow: inset 0 -3px 0 var(--flag-edge), 0 1px 2px rgba(0, 0, 0, .3);
+  }
+  .cell.mine-lost {
+    background: linear-gradient(180deg, #ffdddd 0%, #ffc9c9 100%);
+    box-shadow: inset 0 2px 6px rgba(214, 58, 46, .28);
+    cursor: default;
+  }
+  .cell.cursor {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+    z-index: 2;
+  }
+  .board[data-mode="flag"] .cell.cursor {
+    outline: 3px solid #ff8b3d;
+  }
+  .n1 { color: #2255d6; }
+  .n2 { color: #0f7f42; }
+  .n3 { color: #d63a2e; }
+  .n4 { color: #6c3bd8; }
+  .n5 { color: #9c5b00; }
+  .n6 { color: #0c7f8c; }
+  .n7 { color: #24262e; }
+  .n8 { color: #5c6577; }
+  .message {
+    text-align: center;
+    margin: 13px 2px 9px;
+    min-height: 22px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: .02em;
+  }
+  .message.win { color: var(--ok); }
+  .message.lose { color: var(--danger); }
+  .hints {
+    border-top: 1px dashed #e3e7ee;
+    padding-top: 11px;
+    font-size: 12.5px;
+    line-height: 1.75;
+    color: var(--muted);
+    text-align: center;
+  }
+  @media (max-width: 400px) {
+    body { padding: 10px 8px 24px; }
+    .app { padding: 14px 10px 16px; border-radius: 16px; }
+    .board-wrap { padding: 7px; border-radius: 14px; }
+    .board { gap: 2px; }
+    header h1 { font-size: 23px; }
+    .pill { padding: 7px 11px; font-size: 12px; gap: 6px; }
+    .pill strong { font-size: 15px; min-width: 34px; }
+    .restart-btn { padding: 10px 13px; font-size: 14px; }
+    .mode-btn { font-size: 15px; padding: 11px 10px; }
+  }
+</style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>💣 中文扫雷</h1>
+      <p class="subtitle">9×9 棋盘 · 共 10 雷 · 首次翻格安全</p>
+    </header>
+
+    <section class="status-bar" aria-label="游戏状态">
+      <div class="pill" title="剩余雷数"><span class="ic">💣</span><span>剩余雷</span><strong id="mineCount">10</strong></div>
+      <div class="pill" title="用时"><span class="ic">⏱</span><span>时间</span><strong id="timeText">00:00</strong></div>
+      <button id="restartBtn" class="restart-btn" type="button">重新开始</button>
+    </section>
+
+    <button id="modeToggle" class="mode-btn" type="button" aria-pressed="false">模式：翻开格子</button>
+
+    <div class="board-wrap">
+      <div id="board" class="board" data-mode="reveal" role="grid" aria-label="扫雷棋盘"></div>
+    </div>
+
+    <p id="message" class="message" role="status" aria-live="polite">点击任意格子开始游戏</p>
+
+    <footer class="hints">
+      桌面：方向键 / WASD 移动 · Enter/空格 翻开 · F 标旗或取消标旗 · 右键标旗 · R 重新开始<br>
+      触屏：点击模式按钮明确切换「翻开 / 标旗」（标旗后自动回到翻开）· 长按格子也可标旗
+    </footer>
+  </main>
+
+<script>
+(function () {
+  'use strict';
+
+  var ROWS = 9, COLS = 9, TOTAL_MINES = 10, CELLS = ROWS * COLS;
+
+  var board = document.getElementById('board');
+  var mineCountEl = document.getElementById('mineCount');
+  var timeTextEl = document.getElementById('timeText');
+  var restartBtn = document.getElementById('restartBtn');
+  var modeBtn = document.getElementById('modeToggle');
+  var messageEl = document.getElementById('message');
+
+  var mines = [], counts = [], revealed = [], flagged = [];
+  var started = false;
+  var status = null;          // null / 'playing' / 'won' / 'lost'
+  var mode = 'reveal';        // 'reveal' | 'flag'
+  var cursor = Math.floor(CELLS / 2);
+  var timerSec = 0;
+  var timerId = null;
+  var lastLongPressAt = 0;
+  var pressTimer = null;
+  var pressStart = null;
+  var suppressNextClick = false;
+
+  function idx(r, c) { return r * COLS + c; }
+  function rowOf(i) { return Math.floor(i / COLS); }
+  function colOf(i) { return i % COLS; }
+
+  function neighborsOf(i) {
+    var r = rowOf(i), c = colOf(i), result = [];
+    for (var dr = -1; dr <= 1; dr++) {
+      for (var dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        var rr = r + dr, cc = c + dc;
+        if (rr >= 0 && rr < ROWS && cc >= 0 && cc < COLS) result.push(idx(rr, cc));
+      }
+    }
+    return result;
+  }
+
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function placeMines(safeIndex) {
+    // 首次翻格安全：把第一步点击的格子及其周围排除在雷之外
+    var excluded = {};
+    excluded[safeIndex] = true;
+    var nb = neighborsOf(safeIndex);
+    for (var k = 0; k < nb.length; k++) excluded[nb[k]] = true;
+
+    var pool = [];
+    for (var i = 0; i < CELLS; i++) if (!excluded[i]) pool.push(i);
+    shuffle(pool);
+
+    mines = new Array(CELLS);
+    counts = new Array(CELLS);
+    revealed = new Array(CELLS);
+    flagged = new Array(CELLS);
+    for (var i2 = 0; i2 < CELLS; i2++) {
+      mines[i2] = false;
+      counts[i2] = 0;
+      revealed[i2] = false;
+      flagged[i2] = false;
+    }
+    for (var m = 0; m < TOTAL_MINES; m++) mines[pool[m]] = true;
+
+    for (var i = 0; i < CELLS; i++) {
+      var nb2 = neighborsOf(i);
+      for (var j = 0; j < nb2.length; j++) if (mines[nb2[j]]) counts[i]++;
+    }
+  }
+
+  function formatTime(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? '0' + m : '' + m) + ':' + (s < 10 ? '0' + s : '' + s);
+  }
+
+  function flagCount() {
+    var n = 0;
+    for (var i = 0; i < CELLS; i++) if (flagged[i]) n++;
+    return n;
+  }
+
+  function startTimer() {
+    if (timerId) return;
+    timerId = setInterval(function () {
+      timerSec++;
+      timeTextEl.textContent = formatTime(timerSec);
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+  }
+
+  function ensureGameStart(i) {
+    if (started) return;
+    started = true;
+    status = 'playing';
+    placeMines(i);
+    startTimer();
+  }
+
+  function checkWin() {
+    var shown = 0;
+    for (var i = 0; i < CELLS; i++) if (revealed[i] && !mines[i]) shown++;
+    if (shown === CELLS - TOTAL_MINES) {
+      status = 'won';
+      stopTimer();
+    }
+  }
+
+  function reveal(i) {
+    if (status === 'won' || status === 'lost') return;
+    ensureGameStart(i);
+    if (revealed[i] || flagged[i]) return;
+
+    if (mines[i]) {
+      revealed[i] = true;
+      status = 'lost';
+      stopTimer();
+      render();
+      return;
+    }
+
+    var stack = [i];
+    while (stack.length) {
+      var cur = stack.pop();
+      if (revealed[cur] || flagged[cur]) continue;
+      revealed[cur] = true;
+      if (counts[cur] === 0) {
+        var nb = neighborsOf(cur);
+        for (var k = 0; k < nb.length; k++) {
+          var j = nb[k];
+          if (!revealed[j] && !flagged[j]) stack.push(j);
+        }
+      }
+    }
+
+    checkWin();
+    render();
+  }
+
+  function toggleFlag(i) {
+    if (status === 'won' || status === 'lost') return;
+    ensureGameStart(i);
+    if (revealed[i]) return;
+    flagged[i] = !flagged[i];
+    render();
+  }
+
+  function showMessage() {
+    if (status === 'won') {
+      messageEl.textContent = '🎉 胜利！用时 ' + formatTime(timerSec);
+      messageEl.className = 'message win';
+    } else if (status === 'lost') {
+      messageEl.textContent = '💥 踩到了雷！点击「重新开始」再试一次';
+      messageEl.className = 'message lose';
+    } else if (started) {
+      messageEl.textContent = '翻开所有非雷格子即获胜';
+      messageEl.className = 'message';
+    } else {
+      messageEl.textContent = '点击任意格子开始游戏';
+      messageEl.className = 'message';
+    }
+  }
+
+  function render() {
+    mineCountEl.textContent = String(TOTAL_MINES - flagCount());
+    timeTextEl.textContent = formatTime(timerSec);
+    showMessage();
+
+    var html = '';
+    var lost = status === 'lost';
+    for (var i = 0; i < CELLS; i++) {
+      var cls = ['cell'];
+      var content = '';
+      if (revealed[i]) {
+        cls.push('revealed');
+        if (mines[i]) {
+          cls.push('mine-lost');
+          content = '💣';
+        } else if (counts[i] > 0) {
+          cls.push('n' + counts[i]);
+          content = String(counts[i]);
+        }
+      } else if (flagged[i]) {
+        cls.push('flagged');
+        if (lost && !mines[i]) content = '✕';
+        else content = '🚩';
+      } else if (lost && mines[i]) {
+        cls.push('revealed', 'mine-lost');
+        content = '💣';
+      } else {
+        cls.push('covered');
+      }
+      if (i === cursor) cls.push('cursor');
+      html += '<button type="button" class="' + cls.join(' ') +
+              '" data-i="' + i + '" aria-label="格子' + (i + 1) + '">' + content + '</button>';
+    }
+    board.innerHTML = html;
+    board.setAttribute('data-mode', mode);
+
+    modeBtn.textContent = mode === 'flag' ? '模式：标旗 / 取消标旗' : '模式：翻开格子';
+    modeBtn.setAttribute('aria-pressed', mode === 'flag' ? 'true' : 'false');
+    modeBtn.classList.toggle('flag-mode', mode === 'flag');
+  }
+
+  function resetGame() {
+    mines = new Array(CELLS);
+    counts = new Array(CELLS);
+    revealed = new Array(CELLS);
+    flagged = new Array(CELLS);
+    for (var i = 0; i < CELLS; i++) {
+      mines[i] = false; counts[i] = 0; revealed[i] = false; flagged[i] = false;
+    }
+    started = false;
+    status = null;
+    mode = 'reveal';
+    cursor = Math.floor(CELLS / 2);
+    timerSec = 0;
+    stopTimer();
+    render();
+  }
+
+  function handleCellAction(i) {
+    if (status === 'won' || status === 'lost') { render(); return; }
+    if (mode === 'flag') {
+      toggleFlag(i);
+      mode = 'reveal';   // 标旗后自动回到翻开，方便连续翻格
+    } else {
+      reveal(i);
+    }
+    render();
+  }
+
+  // ---- 触屏长按标旗 ----
+  function clearPress() {
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    pressStart = null;
+  }
+
+  board.addEventListener('pointerdown', function (e) {
+    var cell = e.target.closest ? e.target.closest('.cell') : null;
+    if (!cell) return;
+    var i = parseInt(cell.getAttribute('data-i'), 10);
+    pressStart = { x: e.clientX, y: e.clientY };
+    pressTimer = setTimeout(function () {
+      lastLongPressAt = Date.now();
+      suppressNextClick = true;
+      setTimeout(function () { suppressNextClick = false; }, 900);
+      cursor = i;
+      toggleFlag(i);
+      mode = 'reveal';
+      render();
+    }, 480);
+  });
+
+  board.addEventListener('pointermove', function (e) {
+    if (!pressStart) return;
+    if (Math.abs(e.clientX - pressStart.x) > 12 || Math.abs(e.clientY - pressStart.y) > 12) clearPress();
+  });
+
+  board.addEventListener('pointerup', clearPress);
+  board.addEventListener('pointercancel', clearPress);
+
+  board.addEventListener('click', function (e) {
+    var cell = e.target.closest ? e.target.closest('.cell') : null;
+    if (!cell) return;
+    if (suppressNextClick) { suppressNextClick = false; return; }
+    var i = parseInt(cell.getAttribute('data-i'), 10);
+    cursor = i;
+    handleCellAction(i);
+  });
+
+  board.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    // 防止手机长按触发的 contextmenu 与长按标旗重复触发
+    if (Date.now() - lastLongPressAt < 500) return;
+    var cell = e.target.closest ? e.target.closest('.cell') : null;
+    if (!cell) return;
+    var i = parseInt(cell.getAttribute('data-i'), 10);
+    cursor = i;
+    if (status === 'won' || status === 'lost') { render(); return; }
+    toggleFlag(i);
+  });
+
+  modeBtn.addEventListener('click', function (e) {
+    mode = mode === 'flag' ? 'reveal' : 'flag';
+    e.currentTarget.blur();
+    render();
+  });
+
+  restartBtn.addEventListener('click', function (e) {
+    resetGame();
+    e.currentTarget.blur();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    var active = document.activeElement;
+    var onButton = active && active.tagName === 'BUTTON';
+
+    if (k === 'Enter' || k === ' ' || k === 'Spacebar') {
+      if (onButton) return;   // 让按钮自己处理，避免被游戏接管
+      e.preventDefault();
+      if (status === 'won' || status === 'lost') { resetGame(); return; }
+      reveal(cursor);
+      return;
+    }
+
+    if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown' ||
+        k === 'a' || k === 'A' || k === 'd' || k === 'D' ||
+        k === 'w' || k === 'W' || k === 's' || k === 'S') {
+      e.preventDefault();
+      var r = rowOf(cursor), c = colOf(cursor);
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') c = Math.max(0, c - 1);
+      else if (k === 'ArrowRight' || k === 'd' || k === 'D') c = Math.min(COLS - 1, c + 1);
+      else if (k === 'ArrowUp' || k === 'w' || k === 'W') r = Math.max(0, r - 1);
+      else if (k === 'ArrowDown' || k === 's' || k === 'S') r = Math.min(ROWS - 1, r + 1);
+      cursor = idx(r, c);
+      render();
+      return;
+    }
+
+    if (k === 'f' || k === 'F') {
+      toggleFlag(cursor);
+      return;
+    }
+
+    if (k === 'r' || k === 'R') {
+      resetGame();
+      return;
+    }
+  });
+
+  resetGame();
+})();
+</script>
+</body>
+</html>
